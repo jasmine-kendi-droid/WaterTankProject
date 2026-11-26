@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCADA Industrial Water Tank Control System</title>
+    <style>
+        :root {
+            --bg-dark: #0f131a;
+            --panel-bg: rgba(18, 24, 36, 0.92);
+            --border-color: #2b374f;
+            --accent-blue: #00b4d8;
+            --text-main: #f8f9fa;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--text-main);
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* SCADA Layout Containers */
+        .scada-panel {
+            position: absolute;
+            z-index: 10;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            padding: 20px;
+        }
+
+        #control-panel {
+            top: 20px;
+            left: 20px;
+            width: 340px;
+        }
+
+        #wastage-panel {
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            border-color: #ef444455;
+            background: rgba(30, 15, 18, 0.92);
+        }
+
+        #logic-bus {
+            bottom: 20px;
+            left: 20px;
+            width: calc(100vw - 80px);
+            max-width: 700px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.82rem;
+            color: #38bdf8;
+            background: rgba(10, 14, 20, 0.95);
+        }
+
+        h2, h3 {
+            margin: 0 0 12px 0;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--accent-blue);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        #wastage-panel h3 {
+            color: #f87171;
+            border-color: #7f1d1d;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            margin-bottom: 15px;
+            font-size: 0.88rem;
+        }
+
+        .status-label { color: var(--text-muted); }
+        .status-value { font-weight: 600; font-family: monospace; }
+
+        .section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin: 15px 0 8px 0;
+            border-top: 1px solid var(--border-color);
+            padding-top: 10px;
+        }
+
+        /* Industrial Button Styling */
+        .scada-btn {
+            width: 100%;
+            padding: 10px 14px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.2s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-inlet { background-color: #065f46; color: #d1fae5; border: 1px solid #10b981; }
+        .btn-inlet.active { background-color: #047857; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
+
+        .btn-outlet { background-color: #7f1d1d; color: #fee2e2; border: 1px solid #ef4444; }
+        .btn-outlet.active { background-color: #991b1b; box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+
+        .btn-override { background-color: #7c2d12; color: #ffedd5; border: 1px solid #f97316; }
+        .btn-override.active { background-color: #c2410c; box-shadow: 0 0 12px rgba(249, 115, 22, 0.4); }
+
+        .btn-human { background-color: #450a0a; color: #ffffff; border: 1px solid #dc2626; margin-top: 8px; }
+        .btn-human:hover { background-color: #991b1b; box-shadow: 0 0 15px rgba(220, 38, 38, 0.6); }
+
+        .btn-mute { background-color: #334155; color: #e2e8f0; border: 1px solid #64748b; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <!-- SCADA Control Center Panel -->
+    <div id="control-panel" class="scada-panel">
+        <h2>Telemetry & Control</h2>
+        
+        <div class="status-grid">
+            <span class="status-label">Tank Capacity Level:</span>
+            <span id="level-display" class="status-value" style="color: #38bdf8;">0.0%</span>
+            
+            <span class="status-label">Water Pump Status:</span>
+            <span id="pump-display" class="status-value" style="color: #ef4444;">OFF</span>
+            
+            <span class="status-label">Fault Alarm State:</span>
+            <span id="alarm-display" class="status-value" style="color: #10b981;">NORMAL</span>
+        </div>
+
+        <div class="section-title">Process Valve Actuators</div>
+        <button id="inlet-btn" class="scada-btn btn-inlet"><span>Main Inlet Solenoid</span><span>[CLOSED]</span></button>
+        <button id="outlet-btn" class="scada-btn btn-outlet"><span>User Outlet Tap</span><span>[CLOSED]</span></button>
+
+        <div class="section-title">Emergency & Safety Overrides</div>
+        <button id="override-btn" class="scada-btn btn-override"><span>Simulate Stuck Relay</span><span>[NORMAL]</span></button>
+        <button id="human-btn" class="scada-btn btn-human"><span>[!] Manual Emergency Cutoff</span><span>[STANDBY]</span></button>
+        
+        <button id="mute-btn" class="scada-btn btn-mute"><span>Audio Chime Status</span><span>[UNMUTED]</span></button>
+    </div>
+
+    <!-- Wastage & Economic Impact Panel -->
+    <div id="wastage-panel" class="scada-panel">
+        <h3>Economic & Hazard Risk</h3>
+        <div class="status-grid">
+            <span class="status-label">Spilled Volume:</span>
+            <span id="wasted-liters" class="status-value" style="color: #fbbf24;">0.00 L</span>
+            
+            <span class="status-label">Financial Tariff Loss:</span>
+            <span id="wasted-cost" class="status-value" style="color: #f87171;">KES 0.00</span>
+            
+            <span class="status-label">Environment Hazard:</span>
+            <span id="hazard-status" class="status-value" style="color: #10b981;">SAFE</span>
+        </div>
+    </div>
+
+    <!-- Logic Gate Signal Bus Terminal -->
+    <div id="logic-bus" class="scada-panel">
+        <div style="margin-bottom: 4px; color: #94a3b8; font-weight: bold;">// HARDWARE LOGIC BUS DIAGNOSTICS</div>
+        <div>Sensor Bus [S3 S2 S1 S0] : <span id="bus-sensors" style="color: #f8fafc;">0 0 0 0</span></div>
+        <div>SR Latch State Memory   : S=<span id="bus-set" style="color: #f8fafc;">1</span> | R=<span id="bus-reset" style="color: #f8fafc;">0</span> | Q(t)=<span id="bus-latch" style="color: #f8fafc;">0</span></div>
+        <div>Conditional Alarm Interlock : A = S3 · IsPumping (Active Fault Mode Only)</div>
+    </div>
+
+    <!-- Load Three.js & Engine Script -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
